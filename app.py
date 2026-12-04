@@ -1,5 +1,6 @@
 import sqlite3
 import os
+from datetime import datetime, timedelta
 from flask import Flask, render_template, request, jsonify
 
 app = Flask(__name__)
@@ -14,6 +15,7 @@ def get_db():
 
 def init_db():
     with get_db() as conn:
+        # 1. Diagnostic Lab Results Table
         conn.execute("""
             CREATE TABLE IF NOT EXISTS lab_results (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -31,30 +33,88 @@ def init_db():
                 created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
             )
         """)
-        # Seed realistic sample cases if database is empty (helpful for live demo)
-        count = conn.execute("SELECT COUNT(*) FROM lab_results").fetchone()[0]
-        if count == 0:
+
+        # 2. Hospital Blood Inventory Table
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS blood_inventory (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                facility_name TEXT NOT NULL,
+                district TEXT NOT NULL,
+                blood_group TEXT NOT NULL,
+                component TEXT NOT NULL,
+                units_available INTEGER NOT NULL,
+                contact_phone TEXT NOT NULL,
+                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+        """)
+
+        # 3. Voluntary Blood Donors Table
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS blood_donors (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                donor_code TEXT UNIQUE NOT NULL,
+                initials TEXT NOT NULL,
+                blood_group TEXT NOT NULL,
+                zone TEXT NOT NULL,
+                last_donation_date TEXT NOT NULL,
+                phone TEXT NOT NULL
+            )
+        """)
+
+        # Seed Diagnostic Cases
+        if conn.execute("SELECT COUNT(*) FROM lab_results").fetchone()[0] == 0:
             seed_samples = [
-                ("KMA-2026-001", "A.K.", 34, "M", 14.8, 6.4, 245, "Negative"),
-                ("KMA-2026-002", "E.M.", 6, "F", 6.1, 15.2, 92, "Positive"),
-                ("KMA-2026-003", "K.B.", 28, "F", 10.9, 8.1, 180, "Positive"),
-                ("KMA-2026-004", "Y.O.", 52, "M", 13.6, 33.4, 42, "Negative"),
+                ("ACC-2026-001", "A.K.", 34, "M", 14.8, 6.4, 245, "Negative"),
+                ("ACC-2026-002", "E.M.", 6, "F", 5.8, 15.2, 92, "Positive"),
+                ("ACC-2026-003", "K.B.", 28, "F", 10.9, 8.1, 180, "Positive"),
+                ("ACC-2026-004", "Y.O.", 52, "M", 13.6, 33.4, 42, "Negative"),
             ]
             for sid, init, age, sex, hb, wbc, plt, mal in seed_samples:
                 flag, severity = evaluate_clinical_results(sex, hb, wbc, plt, mal)
-                status = "Verified" if sid == "KMA-2026-001" else "Pending"
+                status = "Verified" if sid == "ACC-2026-001" else "Pending"
                 conn.execute("""
                     INSERT INTO lab_results 
                     (sample_id, patient_initials, age, sex, hb_g_dl, wbc_10e9_l, platelets_10e9_l, malaria_rdt, clinical_flag, severity, status)
                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """, (sid, init, age, sex, hb, wbc, plt, mal, flag, severity, status))
 
+        # Seed Regional Hospital Blood Stock
+        if conn.execute("SELECT COUNT(*) FROM blood_inventory").fetchone()[0] == 0:
+            seed_stock = [
+                ("Legon Hospital Blood Bank", "Ayawaso West", "O-", "Packed Red Cells", 0, "+233-30-250-0001"),
+                ("Legon Hospital Blood Bank", "Ayawaso West", "O+", "Whole Blood", 4, "+233-30-250-0001"),
+                ("Greater Accra Regional (Ridge)", "Osu Klottey", "O-", "Packed Red Cells", 3, "+233-30-222-8382"),
+                ("Greater Accra Regional (Ridge)", "Osu Klottey", "B+", "Whole Blood", 6, "+233-30-222-8382"),
+                ("Madina Polyclinic Kekele", "La Nkwantanang", "A+", "Whole Blood", 1, "+233-30-251-4410"),
+                ("37 Military Hospital Blood Bank", "Ayawaso East", "O-", "Whole Blood", 5, "+233-30-277-6111"),
+            ]
+            conn.executemany("""
+                INSERT INTO blood_inventory (facility_name, district, blood_group, component, units_available, contact_phone)
+                VALUES (?, ?, ?, ?, ?, ?)
+            """, seed_stock)
+
+        # Seed Voluntary Donors
+        if conn.execute("SELECT COUNT(*) FROM blood_donors").fetchone()[0] == 0:
+            today = datetime.now()
+            d_eligible_1 = (today - timedelta(days=120)).strftime("%Y-%m-%d")
+            d_eligible_2 = (today - timedelta(days=200)).strftime("%Y-%m-%d")
+            d_deferred = (today - timedelta(days=45)).strftime("%Y-%m-%d")
+            seed_donors = [
+                ("DNR-101", "K.A.", "O-", "East Legon", d_eligible_1, "+233244000111"),
+                ("DNR-102", "N.T.", "O-", "Dzorwulu", d_deferred, "+233208000222"),
+                ("DNR-103", "S.M.", "O+", "Madina", d_eligible_2, "+233554000333"),
+                ("DNR-104", "E.D.", "B+", "Shiashie", d_eligible_1, "+233249000444"),
+            ]
+            conn.executemany("""
+                INSERT INTO blood_donors (donor_code, initials, blood_group, zone, last_donation_date, phone)
+                VALUES (?, ?, ?, ?, ?, ?)
+            """, seed_donors)
+
 
 def evaluate_clinical_results(sex, hb, wbc, plt, malaria):
     flags = []
     severity = "normal"
 
-    # Hemoglobin (g/dL): Male (13.5-17.5), Female (12.0-15.5)
     hb_low = 13.5 if sex == "M" else 12.0
     hb_high = 17.5 if sex == "M" else 15.5
     if hb < 7.0:
@@ -69,7 +129,6 @@ def evaluate_clinical_results(sex, hb, wbc, plt, malaria):
         if severity != "critical":
             severity = "abnormal"
 
-    # WBC (x 10^9/L): Normal (4.0 - 11.0)
     if wbc < 2.0:
         flags.append("CRITICAL LOW WBC")
         severity = "critical"
@@ -85,7 +144,6 @@ def evaluate_clinical_results(sex, hb, wbc, plt, malaria):
         if severity != "critical":
             severity = "abnormal"
 
-    # Platelets (x 10^9/L): Normal (150 - 450)
     if plt < 50:
         flags.append("CRITICAL THROMBOCYTOPENIA")
         severity = "critical"
@@ -98,7 +156,6 @@ def evaluate_clinical_results(sex, hb, wbc, plt, malaria):
         if severity != "critical":
             severity = "abnormal"
 
-    # Malaria RDT
     if malaria == "Positive":
         flags.append("MALARIA RDT POSITIVE")
         if severity != "critical":
@@ -112,6 +169,7 @@ def index():
     return render_template("index.html")
 
 
+# --- DIAGNOSTIC LAB ROUTES ---
 @app.route("/api/results", methods=["GET"])
 def get_results():
     query = request.args.get("q", "").strip()
@@ -168,7 +226,83 @@ def verify_result(result_id):
     return jsonify({"status": "verified"})
 
 
-init_db()
+# --- BLOOD BANK & DONOR ROUTES ---
+@app.route("/api/blood-bank", methods=["GET"])
+def get_blood_bank():
+    bg = request.args.get("blood_group", "").strip()
+    with get_db() as conn:
+        if bg:
+            stock = conn.execute(
+                "SELECT * FROM blood_inventory WHERE blood_group = ? ORDER BY units_available DESC",
+                (bg,),
+            ).fetchall()
+            donors = conn.execute(
+                "SELECT * FROM blood_donors WHERE blood_group = ? ORDER BY last_donation_date ASC",
+                (bg,),
+            ).fetchall()
+        else:
+            stock = conn.execute("SELECT * FROM blood_inventory ORDER BY units_available ASC").fetchall()
+            donors = conn.execute("SELECT * FROM blood_donors ORDER BY last_donation_date ASC").fetchall()
 
-if __name__ == "__main__":
-    app.run(host="0.0.0.0", port=8000, debug=True)
+    # Calculate 90-day clinical deferral eligibility for each donor
+    today = datetime.now().date()
+    donor_list = []
+    for d in donors:
+        d_dict = dict(d)
+        last_date = datetime.strptime(d["last_donation_date"], "%Y-%m-%d").date()
+        days_since = (today - last_date).days
+      d_dict["days_since"] = days_since
+    d_dict["eligible"] = days_since >= 90
+    d_dict["days_remaining"] = max(0, 90 - days_since)
+    donor_list.append(d_dict)
+   return jsonify({
+"inventory": [dict(s) for s in stock],
+"donors": donor_list
+})
+@app.route("/api/blood-bank/stock", methods=["POST"])
+def add_blood_stock():
+data = request.json
+with get_db() as conn:
+conn.execute("""
+INSERT INTO blood_inventory (facility_name, district, blood_group, component, units_available, contact_phone)
+VALUES (?, ?, ?, ?, ?, ?)
+""", (
+data["facility_name"].strip(),
+data["district"].strip(),
+data["blood_group"],
+data["component"],
+int(data["units_available"]),
+data["contact_phone"].strip(),
+))
+return jsonify({"status": "added"}), 201
+@app.route("/api/blood-bank/donors", methods=["POST"])
+def add_blood_donor():
+data = request.json
+try:
+with get_db() as conn:
+conn.execute("""
+INSERT INTO blood_donors (donor_code, initials, blood_group, zone, last_donation_date, phone)
+VALUES (?, ?, ?, ?, ?, ?)
+""", (
+data["donor_code"].strip().upper(),
+data["initials"].strip().upper(),
+data["blood_group"],
+data["zone"].strip(),
+data["last_donation_date"],
+data["phone"].strip(),
+))
+return jsonify({"status": "registered"}), 201
+except sqlite3.IntegrityError:
+return jsonify({"error": "Donor Code already exists."}), 400
+init_db()
+if name == "main":
+app.run(host="0.0.0.0", port=8000, debug=True)
+
+
+
+
+
+
+
+
+
