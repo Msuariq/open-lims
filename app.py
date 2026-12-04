@@ -251,58 +251,57 @@ def get_blood_bank():
         d_dict = dict(d)
         last_date = datetime.strptime(d["last_donation_date"], "%Y-%m-%d").date()
         days_since = (today - last_date).days
-      d_dict["days_since"] = days_since
-    d_dict["eligible"] = days_since >= 90
-    d_dict["days_remaining"] = max(0, 90 - days_since)
-    donor_list.append(d_dict)
-   return jsonify({
-"inventory": [dict(s) for s in stock],
-"donors": donor_list
-})
+        d_dict["days_since"] = days_since
+        d_dict["eligible"] = days_since >= 90
+        d_dict["days_remaining"] = max(0, 90 - days_since)
+        donor_list.append(d_dict)
+
+    return jsonify({
+        "inventory": [dict(s) for s in stock],
+        "donors": donor_list
+    })
+
+
 @app.route("/api/blood-bank/stock", methods=["POST"])
 def add_blood_stock():
-data = request.json
-with get_db() as conn:
-conn.execute("""
-INSERT INTO blood_inventory (facility_name, district, blood_group, component, units_available, contact_phone)
-VALUES (?, ?, ?, ?, ?, ?)
-""", (
-data["facility_name"].strip(),
-data["district"].strip(),
-data["blood_group"],
-data["component"],
-int(data["units_available"]),
-data["contact_phone"].strip(),
-))
-return jsonify({"status": "added"}), 201
+    data = request.json
+    with get_db() as conn:
+        conn.execute("""
+            INSERT INTO blood_inventory (facility_name, district, blood_group, component, units_available, contact_phone)
+            VALUES (?, ?, ?, ?, ?, ?)
+        """, (
+            data["facility_name"].strip(),
+            data["district"].strip(),
+            data["blood_group"],
+            data["component"],
+            int(data["units_available"]),
+            data["contact_phone"].strip(),
+        ))
+    return jsonify({"status": "added"}), 201
+
+
 @app.route("/api/blood-bank/donors", methods=["POST"])
 def add_blood_donor():
-data = request.json
-try:
-with get_db() as conn:
-conn.execute("""
-INSERT INTO blood_donors (donor_code, initials, blood_group, zone, last_donation_date, phone)
-VALUES (?, ?, ?, ?, ?, ?)
-""", (
-data["donor_code"].strip().upper(),
-data["initials"].strip().upper(),
-data["blood_group"],
-data["zone"].strip(),
-data["last_donation_date"],
-data["phone"].strip(),
-))
-return jsonify({"status": "registered"}), 201
-except sqlite3.IntegrityError:
-return jsonify({"error": "Donor Code already exists."}), 400
+    data = request.json
+    try:
+        with get_db() as conn:
+            conn.execute("""
+                INSERT INTO blood_donors (donor_code, initials, blood_group, zone, last_donation_date, phone)
+                VALUES (?, ?, ?, ?, ?, ?)
+            """, (
+                data["donor_code"].strip().upper(),
+                data["initials"].strip().upper(),
+                data["blood_group"],
+                data["zone"].strip(),
+                data["last_donation_date"],
+                data["phone"].strip(),
+            ))
+        return jsonify({"status": "registered"}), 201
+    except sqlite3.IntegrityError:
+        return jsonify({"error": "Donor Code already exists."}), 400
+
+
 init_db()
-if name == "main":
-app.run(host="0.0.0.0", port=8000, debug=True)
 
-
-
-
-
-
-
-
-
+if __name__ == "__main__":
+    app.run(host="0.0.0.0", port=8000, debug=True)
