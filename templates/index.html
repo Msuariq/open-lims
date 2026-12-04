@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>OpenLIMS — Offline Clinical Laboratory System</title>
+  <style>
+    :root { --primary: #0f4c81; --bg: #f8fafc; --border: #cbd5e1; }
+    body { font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: #1e293b; max-width: 1050px; margin: 0 auto; padding: 1.5rem; }
+    header { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid var(--primary); padding-bottom: 1rem; margin-bottom: 1.5rem; }
+    .badge-offline { background: #dcfce7; color: #166534; padding: 0.4rem 0.8rem; border-radius: 999px; font-weight: 600; font-size: 0.85rem; }
+    .card { background: white; border: 1px solid var(--border); border-radius: 8px; padding: 1.25rem; margin-bottom: 1.5rem; box-shadow: 0 1px 2px rgba(0,0,0,0.04); }
+    form { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 0.9rem; }
+    label { display: flex; flex-direction: column; font-size: 0.85rem; font-weight: 600; gap: 0.3rem; }
+    input, select, button { padding: 0.55rem; border: 1px solid var(--border); border-radius: 6px; font-size: 0.95rem; }
+    button.primary { background: var(--primary); color: white; border: none; font-weight: 600; cursor: pointer; grid-column: 1 / -1; margin-top: 0.5rem; }
+    button.primary:hover { background: #0c3b64; }
+    .toolbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; gap: 1rem; flex-wrap: wrap; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+    th, td { border-bottom: 1px solid var(--border); padding: 0.7rem 0.5rem; text-align: left; }
+    th { background: #f1f5f9; font-weight: 600; }
+    .flag-critical { background: #fee2e2; color: #991b1b; padding: 0.25rem 0.5rem; border-radius: 4px; font-weight: 700; display: inline-block; }
+    .flag-abnormal { background: #fef3c7; color: #92400e; padding: 0.25rem 0.5rem; border-radius: 4px; font-weight: 600; display: inline-block; }
+    .flag-normal { background: #dcfce7; color: #166534; padding: 0.25rem 0.5rem; border-radius: 4px; font-weight: 600; display: inline-block; }
+    .status-verified { color: #15803d; font-weight: 700; }
+    .status-pending { color: #b45309; font-weight: 600; }
+    .btn-sm { padding: 0.3rem 0.6rem; font-size: 0.8rem; cursor: pointer; background: #e2e8f0; border: none; }
+    .btn-verify { background: #16a34a; color: white; }
+
+    /* Print Slip Styling */
+    #printModal { display: none; }
+    @media print {
+      body * { visibility: hidden; }
+      #printModal, #printModal * { visibility: visible; }
+      #printModal { display: block; position: absolute; left: 0; top: 0; width: 100%; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1 style="margin:0; color: var(--primary);">OpenLIMS</h1>
+      <small>Offline-First Clinical Laboratory Information System (Prototype)</small>
+    </div>
+    <span class="badge-offline">● Local SQLite Node Ready</span>
+  </header>
+
+  <div class="card">
+    <h3 style="margin-top:0;">1. Sample Accession & Analytical Entry</h3>
+    <form id="entryForm">
+      <label>Sample ID <input type="text" id="sample_id" placeholder="e.g. KMA-2026-005" required></label>
+      <label>Patient Initials <input type="text" id="patient_initials" placeholder="e.g. M.A." maxlength="6" required></label>
+      <label>Age (Years) <input type="number" id="age" min="0" max="120" required></label>
+      <label>Sex
+        <select id="sex">
+          <option value="M">Male</option>
+          <option value="F">Female</option>
+        </select>
+      </label>
+      <label>Hemoglobin (g/dL) <input type="number" step="0.1" id="hb" placeholder="13.5 - 17.5" required></label>
+      <label>WBC (×10⁹/L) <input type="number" step="0.1" id="wbc" placeholder="4.0 - 11.0" required></label>
+      <label>Platelets (×10⁹/L) <input type="number" step="1" id="platelets" placeholder="150 - 450" required></label>
+      <label>Malaria RDT
+        <select id="malaria">
+          <option value="Negative">Negative</option>
+          <option value="Positive">Positive</option>
+        </select>
+      </label>
+      <button type="submit" class="primary">Log Sample & Run Clinical Rules</button>
+    </form>
+  </div>
+
+  <div class="card">
+    <div class="toolbar">
+      <h3 style="margin:0;">2. Laboratory Worklist & Post-Analytical Verification</h3>
+      <input type="search" id="searchBox" placeholder="Search Sample ID or Initials..." oninput="loadResults()">
+    </div>
+    <div style="overflow-x:auto;">
+      <table>
+        <thead>
+          <tr>
+            <th>Sample ID</th>
+            <th>Patient</th>
+            <th>Hb</th>
+            <th>WBC</th>
+            <th>Platelets</th>
+            <th>Malaria</th>
+            <th>Automated Clinical Alert</th>
+            <th>Status</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody id="resultsBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div id="printModal"></div>
+
+  <script>
+    let cachedResults = [];
+
+    async function loadResults() {
+      const q = document.getElementById('searchBox').value;
+      const res = await fetch(`/api/results?q=${encodeURIComponent(q)}`);
+      cachedResults = await res.json();
+      const tbody = document.getElementById('resultsBody');
+      tbody.innerHTML = cachedResults.map(r => `
+        <tr>
+          <td><strong>${r.sample_id}</strong></td>
+          <td>${r.patient_initials} (${r.age}${r.sex})</td>
+          <td>${r.hb_g_dl}</td>
+          <td>${r.wbc_10e9_l}</td>
+          <td>${r.platelets_10e9_l}</td>
+          <td>${r.malaria_rdt}</td>
+          <td><span class="flag-${r.severity}">${r.clinical_flag}</span></td>
+          <td class="${r.status === 'Verified' ? 'status-verified' : 'status-pending'}">${r.status}</td>
+          <td>
+            ${r.status === 'Pending' ? `<button class="btn-sm btn-verify" onclick="verifyResult(${r.id})">Verify</button>` : ''}
+            <button class="btn-sm" onclick="printSlip(${r.id})">Print Slip</button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    document.getElementById('entryForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const payload = {
+        sample_id: document.getElementById('sample_id').value,
+        patient_initials: document.getElementById('patient_initials').value,
+        age: document.getElementById('age').value,
+        sex: document.getElementById('sex').value,
+        hb_g_dl: document.getElementById('hb').value,
+        wbc_10e9_l: document.getElementById('wbc').value,
+        platelets_10e9_l: document.getElementById('platelets').value,
+        malaria_rdt: document.getElementById('malaria').value
+      };
+      const res = await fetch('/api/results', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      if (res.ok) {
+        e.target.reset();
+        loadResults();
+      } else {
+        const err = await res.json();
+        alert(err.error || 'Error saving sample');
+      }
+    });
+
+    async function verifyResult(id) {
+      await fetch(`/api/results/${id}/verify`, { method: 'POST' });
+      loadResults();
+    }
+
+    function printSlip(id) {
+      const r = cachedResults.find(item => item.id === id);
+      if (!r) return;
+      const modal = document.getElementById('printModal');
+      modal.innerHTML = `
+        <div style="border:2px solid #000; padding:20px; font-family:sans-serif;">
+          <h2>OpenLIMS — Clinical Laboratory Report</h2>
+          <p><strong>Sample ID:</strong> ${r.sample_id} &nbsp;|&nbsp; <strong>Patient Initials:</strong> ${r.patient_initials} (${r.age} yrs / ${r.sex})</p>
+          <p><strong>Authorization Status:</strong> ${r.status} &nbsp;|&nbsp; <strong>Date:</strong> ${r.created_at}</p>
+          <hr>
+          <p><strong>Hemoglobin:</strong> ${r.hb_g_dl} g/dL (Ref: M 13.5–17.5 | F 12.0–15.5)</p>
+          <p><strong>WBC Count:</strong> ${r.wbc_10e9_l} ×10⁹/L (Ref: 4.0–11.0)</p>
+          <p><strong>Platelets:</strong> ${r.platelets_10e9_l} ×10⁹/L (Ref: 150–450)</p>
+          <p><strong>Malaria RDT:</strong> ${r.malaria_rdt}</p>
+          <hr>
+          <p><strong>Clinical Interpretation / Flags:</strong> ${r.clinical_flag}</p>
+        </div>
+      `;
+      window.print();
+    }
+
+    loadResults();
+  </script>
+</body>
+</html>
