@@ -3,31 +3,45 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>OpenLIMS — Offline Clinical Laboratory System</title>
+  <title>OpenLIMS — Offline Clinical Lab & Blood Bank Network</title>
   <style>
-    :root { --primary: #0f4c81; --bg: #f8fafc; --border: #cbd5e1; }
-    body { font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: #1e293b; max-width: 1050px; margin: 0 auto; padding: 1.5rem; }
-    header { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid var(--primary); padding-bottom: 1rem; margin-bottom: 1.5rem; }
+    :root { --primary: #0f4c81; --danger: #b91c1c; --bg: #f8fafc; --border: #cbd5e1; }
+    body { font-family: system-ui, -apple-system, sans-serif; background: var(--bg); color: #1e293b; max-width: 1120px; margin: 0 auto; padding: 1.5rem; }
+    header { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid var(--primary); padding-bottom: 1rem; margin-bottom: 1rem; flex-wrap: wrap; gap: 1rem; }
     .badge-offline { background: #dcfce7; color: #166534; padding: 0.4rem 0.8rem; border-radius: 999px; font-weight: 600; font-size: 0.85rem; }
+    
+    /* Navigation Tabs */
+    .tabs { display: flex; gap: 0.5rem; margin-bottom: 1.5rem; }
+    .tab-btn { padding: 0.7rem 1.2rem; border: 1px solid var(--border); background: white; border-radius: 8px; font-weight: 700; cursor: pointer; font-size: 0.95rem; }
+    .tab-btn.active { background: var(--primary); color: white; border-color: var(--primary); }
+    .tab-btn.blood-tab.active { background: var(--danger); border-color: var(--danger); }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+
     .card { background: white; border: 1px solid var(--border); border-radius: 8px; padding: 1.25rem; margin-bottom: 1.5rem; box-shadow: 0 1px 2px rgba(0,0,0,0.04); }
-    form { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 0.9rem; }
-    label { display: flex; flex-direction: column; font-size: 0.85rem; font-weight: 600; gap: 0.3rem; }
-    input, select, button { padding: 0.55rem; border: 1px solid var(--border); border-radius: 6px; font-size: 0.95rem; }
-    button.primary { background: var(--primary); color: white; border: none; font-weight: 600; cursor: pointer; grid-column: 1 / -1; margin-top: 0.5rem; }
-    button.primary:hover { background: #0c3b64; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(460px, 1fr)); gap: 1.5rem; }
+    form { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 0.85rem; }
+    label { display: flex; flex-direction: column; font-size: 0.83rem; font-weight: 600; gap: 0.25rem; }
+    input, select, button { padding: 0.55rem; border: 1px solid var(--border); border-radius: 6px; font-size: 0.92rem; }
+    button.primary { background: var(--primary); color: white; border: none; font-weight: 600; cursor: pointer; grid-column: 1 / -1; margin-top: 0.4rem; }
+    button.danger { background: var(--danger); color: white; border: none; font-weight: 600; cursor: pointer; grid-column: 1 / -1; margin-top: 0.4rem; }
+    
     .toolbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem; gap: 1rem; flex-wrap: wrap; }
-    table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
-    th, td { border-bottom: 1px solid var(--border); padding: 0.7rem 0.5rem; text-align: left; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.88rem; }
+    th, td { border-bottom: 1px solid var(--border); padding: 0.65rem 0.5rem; text-align: left; }
     th { background: #f1f5f9; font-weight: 600; }
+
     .flag-critical { background: #fee2e2; color: #991b1b; padding: 0.25rem 0.5rem; border-radius: 4px; font-weight: 700; display: inline-block; }
     .flag-abnormal { background: #fef3c7; color: #92400e; padding: 0.25rem 0.5rem; border-radius: 4px; font-weight: 600; display: inline-block; }
     .flag-normal { background: #dcfce7; color: #166534; padding: 0.25rem 0.5rem; border-radius: 4px; font-weight: 600; display: inline-block; }
+    
     .status-verified { color: #15803d; font-weight: 700; }
     .status-pending { color: #b45309; font-weight: 600; }
-    .btn-sm { padding: 0.3rem 0.6rem; font-size: 0.8rem; cursor: pointer; background: #e2e8f0; border: none; }
+    .btn-sm { padding: 0.3rem 0.55rem; font-size: 0.78rem; cursor: pointer; background: #e2e8f0; border: none; border-radius: 4px; font-weight: 600; }
     .btn-verify { background: #16a34a; color: white; }
+    .btn-emergency { background: #dc2626; color: white; margin-top: 4px; display: inline-block; }
+    .blood-pill { background: #fee2e2; color: #991b1b; font-weight: 800; padding: 0.2rem 0.5rem; border-radius: 4px; }
 
-    /* Print Slip Styling */
     #printModal { display: none; }
     @media print {
       body * { visibility: hidden; }
@@ -39,59 +53,175 @@
 <body>
   <header>
     <div>
-      <h1 style="margin:0; color: var(--primary);">OpenLIMS</h1>
-      <small>Offline-First Clinical Laboratory Information System (Prototype)</small>
+      <h1 style="margin:0; color: var(--primary);">OpenLIMS + BloodLink</h1>
+      <small>Offline-First Clinical Laboratory & Emergency Blood Exchange</small>
     </div>
     <span class="badge-offline">● Local SQLite Node Ready</span>
   </header>
 
-  <div class="card">
-    <h3 style="margin-top:0;">1. Sample Accession & Analytical Entry</h3>
-    <form id="entryForm">
-      <label>Sample ID <input type="text" id="sample_id" placeholder="e.g. KMA-2026-005" required></label>
-      <label>Patient Initials <input type="text" id="patient_initials" placeholder="e.g. M.A." maxlength="6" required></label>
-      <label>Age (Years) <input type="number" id="age" min="0" max="120" required></label>
-      <label>Sex
-        <select id="sex">
-          <option value="M">Male</option>
-          <option value="F">Female</option>
-        </select>
-      </label>
-      <label>Hemoglobin (g/dL) <input type="number" step="0.1" id="hb" placeholder="13.5 - 17.5" required></label>
-      <label>WBC (×10⁹/L) <input type="number" step="0.1" id="wbc" placeholder="4.0 - 11.0" required></label>
-      <label>Platelets (×10⁹/L) <input type="number" step="1" id="platelets" placeholder="150 - 450" required></label>
-      <label>Malaria RDT
-        <select id="malaria">
-          <option value="Negative">Negative</option>
-          <option value="Positive">Positive</option>
-        </select>
-      </label>
-      <button type="submit" class="primary">Log Sample & Run Clinical Rules</button>
-    </form>
+  <div class="tabs">
+    <button class="tab-btn active" id="tabBtnLab" onclick="switchTab('lab')">🔬 1. Diagnostic Lab & CBC Worklist</button>
+    <button class="tab-btn blood-tab" id="tabBtnBlood" onclick="switchTab('blood')">🩸 2. Blood Bank & Emergency Donor Network</button>
   </div>
 
-  <div class="card">
-    <div class="toolbar">
-      <h3 style="margin:0;">2. Laboratory Worklist & Post-Analytical Verification</h3>
-      <input type="search" id="searchBox" placeholder="Search Sample ID or Initials..." oninput="loadResults()">
+  <!-- TAB 1: DIAGNOSTIC LAB -->
+  <div id="panelLab" class="tab-panel active">
+    <div class="card">
+      <h3 style="margin-top:0;">Sample Accession & Analytical Entry</h3>
+      <form id="entryForm">
+        <label>Sample ID <input type="text" id="sample_id" placeholder="e.g. ACC-2026-005" required></label>
+        <label>Patient Initials <input type="text" id="patient_initials" placeholder="e.g. M.A." maxlength="6" required></label>
+        <label>Age (Years) <input type="number" id="age" min="0" max="120" required></label>
+        <label>Sex
+          <select id="sex">
+            <option value="M">Male</option>
+            <option value="F">Female</option>
+          </select>
+        </label>
+        <label>Hemoglobin (g/dL) <input type="number" step="0.1" id="hb" placeholder="13.5 - 17.5" required></label>
+        <label>WBC (×10⁹/L) <input type="number" step="0.1" id="wbc" placeholder="4.0 - 11.0" required></label>
+        <label>Platelets (×10⁹/L) <input type="number" step="1" id="platelets" placeholder="150 - 450" required></label>
+        <label>Malaria RDT
+          <select id="malaria">
+            <option value="Negative">Negative</option>
+            <option value="Positive">Positive</option>
+          </select>
+        </label>
+        <button type="submit" class="primary">Log Sample & Run Clinical Rules</button>
+      </form>
     </div>
-    <div style="overflow-x:auto;">
-      <table>
-        <thead>
-          <tr>
-            <th>Sample ID</th>
-            <th>Patient</th>
-            <th>Hb</th>
-            <th>WBC</th>
-            <th>Platelets</th>
-            <th>Malaria</th>
-            <th>Automated Clinical Alert</th>
-            <th>Status</th>
-            <th>Actions</th>
-          </tr>
-        </thead>
-        <tbody id="resultsBody"></tbody>
-      </table>
+
+    <div class="card">
+      <div class="toolbar">
+        <h3 style="margin:0;">Laboratory Worklist & Post-Analytical Verification</h3>
+        <input type="search" id="searchBox" placeholder="Search Sample ID or Initials..." oninput="loadResults()">
+      </div>
+      <div style="overflow-x:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>Sample ID</th>
+              <th>Patient</th>
+              <th>Hb</th>
+              <th>WBC</th>
+              <th>Platelets</th>
+              <th>Malaria</th>
+              <th>Automated Clinical Alert</th>
+              <th>Status</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="resultsBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- TAB 2: BLOOD BANK & DONOR EXCHANGE -->
+  <div id="panelBlood" class="tab-panel">
+    <div class="card" style="border-left: 5px solid var(--danger);">
+      <div class="toolbar" style="margin-bottom:0;">
+        <div>
+          <h3 style="margin:0; color: var(--danger);">🚨 Emergency Blood Shortage & Donor Matcher</h3>
+          <small>Filter regional hospital stock and 90-day eligible voluntary donors by ABO/Rh group.</small>
+        </div>
+        <div style="display:flex; gap:0.5rem; align-items:center;">
+          <select id="bloodFilter" onchange="loadBloodBank()">
+            <option value="">All Blood Groups</option>
+            <option value="O-">O- (Universal Donor)</option>
+            <option value="O+">O+</option>
+            <option value="A+">A+</option>
+            <option value="A-">A-</option>
+            <option value="B+">B+</option>
+            <option value="B-">B-</option>
+            <option value="AB+">AB+</option>
+            <option value="AB-">AB-</option>
+          </select>
+          <button class="btn-sm btn-emergency" style="margin:0; padding:0.55rem 0.9rem;" onclick="generateEmergencyAppeal()">📢 Generate Emergency SMS/WhatsApp Alert</button>
+        </div>
+      </div>
+      <div id="appealBox" style="display:none; margin-top:1rem; background:#fef2f2; border:1px solid #fecaca; padding:0.9rem; border-radius:6px;"></div>
+    </div>
+
+    <div class="grid-2">
+      <!-- Inter-Hospital Stock -->
+      <div class="card">
+        <h3 style="margin-top:0;">🏥 Inter-Hospital Blood Stock</h3>
+        <table>
+          <thead>
+            <tr>
+              <th>Facility & District</th>
+              <th>Group</th>
+              <th>Component</th>
+              <th>Units</th>
+              <th>Duty Line</th>
+            </tr>
+          </thead>
+          <tbody id="stockBody"></tbody>
+        </table>
+      </div>
+
+      <!-- Voluntary Donor Registry -->
+      <div class="card">
+        <h3 style="margin-top:0;">🤝 Voluntary Donor Registry (90-Day Rule)</h3>
+        <table>
+          <thead>
+            <tr>
+              <th>Donor</th>
+              <th>Group</th>
+              <th>Zone</th>
+              <th>Eligibility Status</th>
+              <th>Contact</th>
+            </tr>
+          </thead>
+          <tbody id="donorBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Log New Stock or Donor -->
+    <div class="grid-2">
+      <div class="card">
+        <h4 style="margin-top:0;">+ Update Hospital Blood Stock</h4>
+        <form id="stockForm">
+          <label>Facility Name <input type="text" id="st_facility" placeholder="e.g. Legon Hospital" required></label>
+          <label>District <input type="text" id="st_district" placeholder="e.g. Ayawaso West" required></label>
+          <label>Blood Group
+            <select id="st_bg">
+              <option>O-</option><option>O+</option><option>A+</option><option>A-</option>
+              <option>B+</option><option>B-</option><option>AB+</option><option>AB-</option>
+            </select>
+          </label>
+          <label>Component
+            <select id="st_comp">
+              <option>Packed Red Cells</option>
+              <option>Whole Blood</option>
+              <option>Fresh Frozen Plasma</option>
+            </select>
+          </label>
+          <label>Units Available <input type="number" id="st_units" min="0" required></label>
+          <label>Duty Phone <input type="text" id="st_phone" placeholder="+233..." required></label>
+          <button type="submit" class="danger">Save Stock Update</button>
+        </form>
+      </div>
+
+      <div class="card">
+        <h4 style="margin-top:0;">+ Register Voluntary Blood Donor</h4>
+        <form id="donorForm">
+          <label>Donor Code <input type="text" id="dn_code" placeholder="e.g. DNR-105" required></label>
+          <label>Initials <input type="text" id="dn_init" placeholder="e.g. F.O." maxlength="6" required></label>
+          <label>Blood Group
+            <select id="dn_bg">
+              <option>O-</option><option>O+</option><option>A+</option><option>A-</option>
+              <option>B+</option><option>B-</option><option>AB+</option><option>AB-</option>
+            </select>
+          </label>
+          <label>Zone / Suburb <input type="text" id="dn_zone" placeholder="e.g. East Legon" required></label>
+          <label>Last Donation Date <input type="date" id="dn_date" required></label>
+          <label>Phone (WhatsApp/SMS) <input type="text" id="dn_phone" placeholder="+233..." required></label>
+          <button type="submit" class="danger">Register Donor</button>
+        </form>
+      </div>
     </div>
   </div>
 
@@ -99,28 +229,92 @@
 
   <script>
     let cachedResults = [];
+    let cachedBloodData = { inventory: [], donors: [] };
+
+    function switchTab(tab) {
+      document.getElementById('panelLab').classList.toggle('active', tab === 'lab');
+      document.getElementById('panelBlood').classList.toggle('active', tab === 'blood');
+      document.getElementById('tabBtnLab').classList.toggle('active', tab === 'lab');
+      document.getElementById('tabBtnBlood').classList.toggle('active', tab === 'blood');
+      if (tab === 'blood') loadBloodBank();
+    }
+
+    function triggerEmergencyBlood(sampleId) {
+      switchTab('blood');
+      document.getElementById('bloodFilter').value = 'O-';
+      loadBloodBank();
+      const box = document.getElementById('appealBox');
+      box.style.display = 'block';
+      box.innerHTML = '<strong>🚨 Critical Anemia Alert (' + sampleId + '):</strong> Showing emergency <strong>O-Negative</strong> units and eligible local donors for immediate crossmatch.';
+    }
 
     async function loadResults() {
       const q = document.getElementById('searchBox').value;
-      const res = await fetch(`/api/results?q=${encodeURIComponent(q)}`);
+      const res = await fetch('/api/results?q=' + encodeURIComponent(q));
       cachedResults = await res.json();
       const tbody = document.getElementById('resultsBody');
-      tbody.innerHTML = cachedResults.map(r => `
-        <tr>
-          <td><strong>${r.sample_id}</strong></td>
-          <td>${r.patient_initials} (${r.age}${r.sex})</td>
-          <td>${r.hb_g_dl}</td>
-          <td>${r.wbc_10e9_l}</td>
-          <td>${r.platelets_10e9_l}</td>
-          <td>${r.malaria_rdt}</td>
-          <td><span class="flag-${r.severity}">${r.clinical_flag}</span></td>
-          <td class="${r.status === 'Verified' ? 'status-verified' : 'status-pending'}">${r.status}</td>
-          <td>
-            ${r.status === 'Pending' ? `<button class="btn-sm btn-verify" onclick="verifyResult(${r.id})">Verify</button>` : ''}
-            <button class="btn-sm" onclick="printSlip(${r.id})">Print Slip</button>
-          </td>
-        </tr>
-      `).join('');
+      tbody.innerHTML = cachedResults.map(r => {
+        const emergBtn = r.hb_g_dl < 7.0
+          ? '<br><button class="btn-sm btn-emergency" onclick="triggerEmergencyBlood('' + r.sample_id + '')">🚨 Match Emergency Blood</button>'
+          : '';
+        const verifyBtn = r.status === 'Pending'
+          ? '<button class="btn-sm btn-verify" onclick="verifyResult(' + r.id + ')">Verify</button> '
+          : '';
+        return '<tr>' +
+          '<td><strong>' + r.sample_id + '</strong></td>' +
+          '<td>' + r.patient_initials + ' (' + r.age + r.sex + ')</td>' +
+          '<td>' + r.hb_g_dl + '</td>' +
+          '<td>' + r.wbc_10e9_l + '</td>' +
+          '<td>' + r.platelets_10e9_l + '</td>' +
+          '<td>' + r.malaria_rdt + '</td>' +
+          '<td><span class="flag-' + r.severity + '">' + r.clinical_flag + '</span>' + emergBtn + '</td>' +
+          '<td class="' + (r.status === 'Verified' ? 'status-verified' : 'status-pending') + '">' + r.status + '</td>' +
+          '<td>' + verifyBtn + '<button class="btn-sm" onclick="printSlip(' + r.id + ')">Print Slip</button></td>' +
+        '</tr>';
+      }).join('');
+    }
+
+    async function loadBloodBank() {
+      const bg = document.getElementById('bloodFilter').value;
+      const res = await fetch('/api/blood-bank?blood_group=' + encodeURIComponent(bg));
+      cachedBloodData = await res.json();
+
+      document.getElementById('stockBody').innerHTML = cachedBloodData.inventory.map(s => {
+        const badge = s.units_available <= 1
+          ? '<span class="flag-critical">' + s.units_available + ' Units (SHORTAGE)</span>'
+          : '<span class="flag-normal">' + s.units_available + ' Units</span>';
+        return '<tr>' +
+          '<td><strong>' + s.facility_name + '</strong><br><small>' + s.district + '</small></td>' +
+          '<td><span class="blood-pill">' + s.blood_group + '</span></td>' +
+          '<td>' + s.component + '</td>' +
+          '<td>' + badge + '</td>' +
+          '<td><small>' + s.contact_phone + '</small></td>' +
+        '</tr>';
+      }).join('');
+
+      document.getElementById('donorBody').innerHTML = cachedBloodData.donors.map(d => {
+        const statusBadge = d.eligible
+          ? '<span class="flag-normal">Eligible (' + d.days_since + 'd ago)</span>'
+          : '<span class="flag-abnormal">Deferred (' + d.days_remaining + 'd left)</span>';
+        return '<tr>' +
+          '<td><strong>' + d.donor_code + '</strong> (' + d.initials + ')</td>' +
+          '<td><span class="blood-pill">' + d.blood_group + '</span></td>' +
+          '<td>' + d.zone + '</td>' +
+          '<td>' + statusBadge + '</td>' +
+          '<td><small>' + (d.eligible ? d.phone : 'Hidden (90d Lock)') + '</small></td>' +
+        '</tr>';
+      }).join('');
+    }
+
+    function generateEmergencyAppeal() {
+      const bg = document.getElementById('bloodFilter').value || 'O-Negative';
+      const eligibleCount = cachedBloodData.donors.filter(d => d.eligible).length;
+      const box = document.getElementById('appealBox');
+      box.style.display = 'block';
+      box.innerHTML = '<strong>Ready-to-Send SMS / WhatsApp Broadcast (' + eligibleCount + ' Eligible Donors Matched):</strong><br>' +
+        '<div style="background:white; padding:0.6rem; margin-top:0.5rem; border:1px dashed #b91c1c; font-family:monospace;">' +
+        'URGENT BLOOD APPEAL (OpenLIMS BloodLink): Emergency need for ' + bg + ' blood unit at our facility. You are eligible to donate. Please reply YES or report to the Laboratory Blood Bank Desk immediately. Thank you for saving a life.' +
+        '</div>';
     }
 
     document.getElementById('entryForm').addEventListener('submit', async (e) => {
@@ -140,17 +334,48 @@
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload)
       });
-      if (res.ok) {
-        e.target.reset();
-        loadResults();
-      } else {
-        const err = await res.json();
-        alert(err.error || 'Error saving sample');
-      }
+      if (res.ok) { e.target.reset(); loadResults(); }
+      else { const err = await res.json(); alert(err.error || 'Error saving sample'); }
+    });
+
+    document.getElementById('stockForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      await fetch('/api/blood-bank/stock', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          facility_name: document.getElementById('st_facility').value,
+          district: document.getElementById('st_district').value,
+          blood_group: document.getElementById('st_bg').value,
+          component: document.getElementById('st_comp').value,
+          units_available: document.getElementById('st_units').value,
+          contact_phone: document.getElementById('st_phone').value
+        })
+      });
+      e.target.reset();
+      loadBloodBank();
+    });
+
+    document.getElementById('donorForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const res = await fetch('/api/blood-bank/donors', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          donor_code: document.getElementById('dn_code').value,
+          initials: document.getElementById('dn_init').value,
+          blood_group: document.getElementById('dn_bg').value,
+          zone: document.getElementById('dn_zone').value,
+          last_donation_date: document.getElementById('dn_date').value,
+          phone: document.getElementById('dn_phone').value
+        })
+      });
+      if (res.ok) { e.target.reset(); loadBloodBank(); }
+      else { const err = await res.json(); alert(err.error || 'Error registering donor'); }
     });
 
     async function verifyResult(id) {
-      await fetch(`/api/results/${id}/verify`, { method: 'POST' });
+      await fetch('/api/results/' + id + '/verify', { method: 'POST' });
       loadResults();
     }
 
@@ -158,20 +383,18 @@
       const r = cachedResults.find(item => item.id === id);
       if (!r) return;
       const modal = document.getElementById('printModal');
-      modal.innerHTML = `
-        <div style="border:2px solid #000; padding:20px; font-family:sans-serif;">
-          <h2>OpenLIMS — Clinical Laboratory Report</h2>
-          <p><strong>Sample ID:</strong> ${r.sample_id} &nbsp;|&nbsp; <strong>Patient Initials:</strong> ${r.patient_initials} (${r.age} yrs / ${r.sex})</p>
-          <p><strong>Authorization Status:</strong> ${r.status} &nbsp;|&nbsp; <strong>Date:</strong> ${r.created_at}</p>
-          <hr>
-          <p><strong>Hemoglobin:</strong> ${r.hb_g_dl} g/dL (Ref: M 13.5–17.5 | F 12.0–15.5)</p>
-          <p><strong>WBC Count:</strong> ${r.wbc_10e9_l} ×10⁹/L (Ref: 4.0–11.0)</p>
-          <p><strong>Platelets:</strong> ${r.platelets_10e9_l} ×10⁹/L (Ref: 150–450)</p>
-          <p><strong>Malaria RDT:</strong> ${r.malaria_rdt}</p>
-          <hr>
-          <p><strong>Clinical Interpretation / Flags:</strong> ${r.clinical_flag}</p>
-        </div>
-      `;
+      modal.innerHTML = '<div style="border:2px solid #000; padding:20px; font-family:sans-serif;">' +
+        '<h2>OpenLIMS — Clinical Laboratory Report</h2>' +
+        '<p><strong>Sample ID:</strong> ' + r.sample_id + ' &nbsp;|&nbsp; <strong>Patient Initials:</strong> ' + r.patient_initials + ' (' + r.age + ' yrs / ' + r.sex + ')</p>' +
+        '<p><strong>Authorization Status:</strong> ' + r.status + ' &nbsp;|&nbsp; <strong>Date:</strong> ' + r.created_at + '</p>' +
+        '<hr>' +
+        '<p><strong>Hemoglobin:</strong> ' + r.hb_g_dl + ' g/dL (Ref: M 13.5–17.5 | F 12.0–15.5)</p>' +
+        '<p><strong>WBC Count:</strong> ' + r.wbc_10e9_l + ' ×10⁹/L (Ref: 4.0–11.0)</p>' +
+        '<p><strong>Platelets:</strong> ' + r.platelets_10e9_l + ' ×10⁹/L (Ref: 150–450)</p>' +
+        '<p><strong>Malaria RDT:</strong> ' + r.malaria_rdt + '</p>' +
+        '<hr>' +
+        '<p><strong>Clinical Interpretation / Flags:</strong> ' + r.clinical_flag + '</p>' +
+      '</div>';
       window.print();
     }
 
